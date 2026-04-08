@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "User Profile",
+      "description": "Freelancer profile settings including skills and hourly rate.",
+      "type": "object",
+      "properties": {
+        "skills": {
+          "type": "array",
+          "description": "List of technical skills and proficiency levels.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tech": { "type": "string" },
+              "level": { "type": "string", "enum": ["Junior", "Mid", "Senior", "Expert"] }
+            },
+            "required": ["tech", "level"]
+          }
+        },
+        "hourlyRate": {
+          "type": "number",
+          "description": "The user's standard hourly rate."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The user's preferred currency (e.g., USD, BRL).",
+          "enum": ["USD", "BRL", "EUR", "GBP", "CAD", "AUD", "INR"]
+        },
+        "preferredLLM": {
+          "type": "string",
+          "description": "The user's preferred LLM provider.",
+          "enum": ["gemini", "openai", "claude"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["skills", "hourlyRate", "currency"]
+    },
+    "Project": {
+      "title": "Freelance Project",
+      "description": "A job opportunity being tracked and analyzed.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "platform": { "type": "string" },
+        "status": { "type": "string", "enum": ["Analyzed", "Proposed", "Revised", "Accepted", "Rejected", "Completed"] },
+        "analysis": {
+          "type": "object",
+          "properties": {
+            "scoping": { "type": "object" },
+            "viability": { "type": "object" }
+          }
+        },
+        "proposal": { "type": "string" },
+        "initialProposal": { "type": "string" },
+        "proposalHistory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "version": { "type": "number" },
+              "text": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "observations": { "type": "string" },
+        "statusHistory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "status": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "finalValue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "uid": { "type": "string" }
+      },
+      "required": ["description", "platform", "status", "createdAt", "uid"]
+    },
+    "Platform": {
+      "title": "Job Platform",
+      "description": "A platform where freelance jobs are posted (e.g., Upwork, LinkedIn).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "characteristics": { "type": "string" },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["name", "createdAt", "createdBy"]
+    },
+    "LLMSettings": {
+      "title": "LLM Settings",
+      "description": "Configurable prompts and parameters for LLM providers.",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["gemini", "openai", "claude"] },
+        "maxTokens": { "type": "number" },
+        "temperature": { "type": "number" },
+        "prompts": {
+          "type": "object",
+          "properties": {
+            "analysis": { "$ref": "PromptConfig" },
+            "proposal": { "$ref": "PromptConfig" },
+            "revision": { "$ref": "PromptConfig" }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["provider", "maxTokens", "temperature", "prompts"]
+    },
+    "PromptConfig": {
+      "title": "Prompt Configuration",
+      "type": "object",
+      "properties": {
+        "systemInstruction": { "type": "string" },
+        "userPromptTemplate": { "type": "string" }
+      },
+      "required": ["systemInstruction", "userPromptTemplate"]
+    }
+  },
+  "firestore": {
+    "/platforms/{platformId}": {
+      "schema": "Platform",
+      "description": "Global collection of job platforms."
+    },
+    "/users/{userId}/profile/main": {
+      "schema": "Profile",
+      "description": "The user's freelancer profile."
+    },
+    "/users/{userId}/settings/llm": {
+      "schema": "LLMSettings",
+      "description": "The user's LLM configuration."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Collection of projects analyzed by the user."
+    }
+  }
+}

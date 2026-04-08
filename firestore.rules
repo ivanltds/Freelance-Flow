@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}/profile/main
+    // Fields:
+    //   - skills: list (required, items: {tech: string, level: string})
+    //   - hourlyRate: number (required, positive)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: /users/{userId}/projects/{projectId}
+    // Fields:
+    //   - title: string (optional)
+    //   - description: string (required)
+    //   - platform: string (required, enum)
+    //   - status: string (required, enum)
+    //   - analysis: map (optional)
+    //   - proposal: string (optional)
+    //   - finalValue: number (optional)
+    //   - createdAt: timestamp (required)
+    //   - uid: string (required, matches owner)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['skills', 'hourlyRate', 'currency', 'preferredLLM']) &&
+             data.skills is list &&
+             data.hourlyRate is number && data.hourlyRate > 0 &&
+             data.currency is string &&
+             data.preferredLLM in ['gemini', 'openai', 'claude'];
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['description', 'platform', 'status', 'createdAt', 'uid']) &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 10000 &&
+             data.platform is string &&
+             data.status in ['Analyzed', 'Proposed', 'Revised', 'Accepted', 'Rejected', 'Completed'] &&
+             data.uid == request.auth.uid &&
+             (!('proposalHistory' in data) || data.proposalHistory is list);
+    }
+
+    function isValidPlatform(data) {
+      return data.keys().hasAll(['name', 'createdAt', 'createdBy']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidLLMSettings(data) {
+      return data.keys().hasAll(['provider', 'maxTokens', 'temperature', 'prompts']) &&
+             data.provider in ['gemini', 'openai', 'claude'] &&
+             data.maxTokens is number && data.maxTokens > 0 &&
+             data.temperature is number && data.temperature >= 0 && data.temperature <= 2 &&
+             data.prompts is map &&
+             data.prompts.keys().hasAll(['analysis', 'proposal', 'revision']);
+    }
+
+    match /platforms/{platformId} {
+      allow read: if isAuthenticated() && request.auth.uid == resource.data.createdBy;
+      allow create: if isAuthenticated() && isValidPlatform(request.resource.data);
+      allow update, delete: if isAuthenticated() && request.auth.uid == resource.data.createdBy;
+    }
+
+    match /users/{userId} {
+      match /profile/main {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidProfile(request.resource.data);
+      }
+
+      match /settings/llm {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidLLMSettings(request.resource.data);
+      }
+
+      match /projects/{projectId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidProject(request.resource.data);
+        allow update: if isOwner(userId) && isValidProject(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
